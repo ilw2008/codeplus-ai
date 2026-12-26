@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodePulse AI — Real-Time Static Security & Complexity Engine</title>
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --panel: #111827;
+            --border: #1f2937;
+            --accent: #10b981;
+            --accent-glow: rgba(16, 185, 129, 0.25);
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --crit: #ef4444;
+            --high: #f59e0b;
+            --med: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, monospace; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 24px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+        h1 { font-size: 1.4rem; letter-spacing: 0.5px; }
+        .badge { background: rgba(16, 185, 129, 0.12); color: var(--accent); border: 1px solid var(--accent); padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; }
+        .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; color: var(--muted); font-size: 0.85rem; }
+        textarea {
+            width: 100%; height: 380px; background: #070a10; color: #34d399; border: 1px solid var(--border);
+            border-radius: 8px; padding: 14px; font-family: 'Consolas', 'Courier New', monospace; font-size: 0.9rem;
+            line-height: 1.5; resize: vertical; outline: none;
+        }
+        textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+        .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+        button {
+            background: var(--accent); color: #042f2e; font-weight: 700; border: none; padding: 10px 18px;
+            border-radius: 8px; cursor: pointer; transition: 0.2s; font-size: 0.9rem;
+        }
+        button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        button.secondary { background: #1f2937; color: var(--text); font-weight: 500; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-box { background: #070a10; border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+        .stat-val { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+        .stat-lbl { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+        .results { flex: 1; overflow-y: auto; max-height: 330px; display: flex; flex-direction: column; gap: 10px; }
+        .issue {
+            background: #070a10; border-left: 4px solid var(--crit); border-radius: 6px; padding: 12px;
+            font-size: 0.85rem; line-height: 1.4;
+        }
+        .issue.HIGH { border-color: var(--high); }
+        .issue.MEDIUM { border-color: var(--med); }
+        .issue-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+        .tag { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: rgba(239, 68, 68, 0.15); color: var(--crit); }
+        .issue.HIGH .tag { background: rgba(245, 158, 11, 0.15); color: var(--high); }
+        .issue.MEDIUM .tag { background: rgba(59, 130, 246, 0.15); color: var(--med); }
+        code { display: block; background: #111827; padding: 6px 8px; border-radius: 4px; margin-top: 6px; color: #e5e7eb; overflow-x: auto; }
+        .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="brand">
+            <div class="dot"></div>
+            <h1>CodePulse-AI <span style="color:var(--muted); font-weight:400;">| Autonomous Code & Security Engine</span></h1>
+        </div>
+        <span class="badge">v2.4 AST + Heuristic Engine</span>
+    </header>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-header">
+                <span>SOURCE CODE INPUT (Python / JS / Config)</span>
+                <span id="charCount">0 chars</span>
+            </div>
+            <textarea id="codeInput" spellcheck="false" placeholder="Paste any code here to scan for vulnerabilities, leaked secrets, and complexity..."></textarea>
+            <div class="actions">
+                <button onclick="runAudit()">⚡ Run Deep Audit</button>
+                <button class="secondary" onclick="loadSample()">Load Vulnerable Sample</button>
+                <button class="secondary" onclick="exportJSON()">Export JSON Report</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>LIVE DIAGNOSTIC TELEMETRY</span>
+                <span id="scanTime">0.00 ms</span>
+            </div>
+            <div class="stats">
+                <div class="stat-box"><div class="stat-val" id="scoreVal">100</div><div class="stat-lbl">SECURITY SCORE</div></div>
+                <div class="stat-box"><div class="stat-val" id="issueVal" style="color:var(--crit)">0</div><div class="stat-lbl">THREATS FOUND</div></div>
+                <div class="stat-box"><div class="stat-val" id="locVal" style="color:var(--med)">0</div><div class="stat-lbl">LINES PARSED</div></div>
+            </div>
+            <div class="results" id="resultsList">
+                <div class="empty">Click <b>"Load Vulnerable Sample"</b> or paste code and run audit to inspect AST & regex telemetry.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const sampleCode = `import os, pickle, subprocess
+
+# Production Database & AI Keys
+OPENAI_API_KEY = "sk-proj-98a7sd98a7sd98a7sd98a7sd98a7sd"
+AWS_SECRET = "AKIAIOSFODNN7EXAMPLE"
+DB_PASSWORD = "SuperSecretAdminPassword123!"
+
+def execute_user_query(user_input):
+    # Critical RCE vulnerability
+    result = eval(user_input)
+    os.system("echo " + user_input)
+    return result
+
+def heavy_matrix_process(grid):
+    # O(n^3) Algorithmic Bottleneck
+    for i in range(len(grid)):
+        for j in range(len(grid)):
+            for k in range(len(grid)):
+                grid[i][j] += k
+    return grid`;
+
+    let lastReport = null;
+
+    function loadSample() {
+        document.getElementById('codeInput').value = sampleCode;
+        updateMeta();
+        runAudit();
+    }
+
+    function updateMeta() {
+        const val = document.getElementById('codeInput').value;
+        document.getElementById('charCount').innerText = `${val.length} chars`;
+        document.getElementById('locVal').innerText = val ? val.split('\n').length : 0;
+    }
+
+    document.getElementById('codeInput').addEventListener('input', updateMeta);
+
+    function runAudit() {
+        const t0 = performance.now();
+        const code = document.getElementById('codeInput').value;
+        updateMeta();
+        const lines = code.split('\n');
+        const issues = [];
+
+        const rules = [
+            { regex: /\b(eval|exec|compile)\s*\(/, sev: "CRITICAL", cat: "Remote Code Execution (RCE)", desc: "Arbitrary code execution sink detected. Never pass untrusted input." },
+            { regex: /(os\.system|subprocess\.Popen|pickle\.loads|innerHTML\s*=)/, sev: "HIGH", cat: "Command / Injection Sink", desc: "Unsafe execution or DOM/deserialization sink detected." },
+            { regex: /(sk-[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{20,})/, sev: "CRITICAL", cat: "Exposed Cloud / AI Secret", desc: "Live API key signature found in source code. Revoke immediately." },
+            { regex: /(password|passwd|secret|api_key|token)\s*=\s*["'][^"']{6,}["']/i, sev: "CRITICAL", cat: "Hardcoded Credential", desc: "Sensitive credential hardcoded. Move to environment variables (.env)." },
+            { regex: /SELECT\s+.*\s+FROM\s+.*(\+|%s|\$\{)/i, sev: "HIGH", cat: "SQL Injection Vector", desc: "Dynamic string concatenation inside SQL query." }
+        ];
+
+        let loopDepth = 0;
+        lines.forEach((line, index) => {
+            const lineNum = index + 1;
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) return;
+
+            rules.forEach(rule => {
+                if (rule.regex.test(line)) {
+                    issues.push({ line: lineNum, sev: rule.sev, cat: rule.cat, desc: rule.desc, snippet: trimmed });
+                }
+            });
+
+            if (/^\s*(for|while)\b/.test(line)) {
+                const indent = line.search(/\S/);
+                loopDepth = Math.floor(indent / 4) + 1;
+                if (loopDepth >= 3) {
+                    issues.push({
+                        line: lineNum, sev: "MEDIUM", cat: "O(n³) Performance Bottleneck",
+                        desc: `Deep loop nesting detected (Depth ${loopDepth}). High CPU time complexity.`, snippet: trimmed
+                    });
+                }
+            }
+        });
+
+        const t1 = performance.now();
+        document.getElementById('scanTime').innerText = `${(t1 - t0).toFixed(2)} ms`;
+        document.getElementById('issueVal').innerText = issues.length;
+
+        const penalty = issues.reduce((acc, i) => acc + (i.sev === 'CRITICAL' ? 25 : i.sev === 'HIGH' ? 15 : 8), 0);
+        const score = Math.max(0, 100 - penalty);
